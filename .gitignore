@@ -1,0 +1,6 @@
+# Signed shortcuts embed the signer's Apple certificate
+dist/
+*.shortcut
+
+__pycache__/
+.DS_Store
