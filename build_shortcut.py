@@ -257,8 +257,12 @@ def compute_start_time(b: ShortcutBuilder) -> None:
     b.adjust_date("StartLocal", "Base", "Add", "MinutesToAdd", "min")
     b.format_date("PickupTime", "StartLocal", "HH:mm")
     b.format_date("UtcOffsetText", "StartLocal", "x")
-    b.produce("detect.number", "UtcOffset", WFInput=attachment("UtcOffsetText"))
-    b.adjust_date("StartUtc", "StartLocal", "Subtract", "UtcOffset", "hr")
+    # "Get Numbers from Input" does not read a leading "+", so strip it first.
+    b.produce("text.replace", "UtcOffsetUnsigned", WFInput=attachment("UtcOffsetText"),
+              WFReplaceTextFind="+", WFReplaceTextReplace="")
+    b.produce("detect.number", "UtcOffsetHours", WFInput=attachment("UtcOffsetUnsigned"))
+    b.calculate("UtcOffsetMinutes", "UtcOffsetHours", "×", 60)
+    b.adjust_date("StartUtc", "StartLocal", "Subtract", "UtcOffsetMinutes", "min")
     b.format_date("StartZ", "StartUtc", "yyyy-MM-dd'T'HH:mm:00.000'Z'")
     b.adjust_date("SearchUntilUtc", "StartUtc", "Add", 16, "hr")
     b.format_date("SearchUntilZ", "SearchUntilUtc", "yyyy-MM-dd'T'HH:mm:00.000'Z'")
@@ -274,7 +278,8 @@ def find_closing_time(b: ShortcutBuilder) -> None:
     b.value_for_key("FirstSlotTotal", "FirstSlot", "total")
     b.value_for_key("FirstSlotReason", "FirstSlotTotal", "reason")
     with b.if_("FirstSlotReason", HAS_ANY_VALUE):
-        b.stop("Not bookable right now («FirstSlotReason»). Nothing booked.")
+        b.stop("Not bookable right now («FirstSlotReason», checked from «StartZ», UTC offset «UtcOffsetMinutes» min). "
+               "Nothing booked.")
     with b.repeat_each("Slots"):
         b.value_for_key("SlotTotal", "Repeat Item", "total")
         b.value_for_key("SlotReason", "SlotTotal", "reason")
